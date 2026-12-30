@@ -52,10 +52,32 @@ metrics:
 		t.Fatalf("Snapshot failed: %v", err)
 	}
 	gotHTML := html.String()
-	for _, want := range []string{"TypeScript コード観測", "TYPESCRIPT / CODE METRICS", "規模 1 · 型安全 1", "alpha"} {
+	for _, want := range []string{"TypeScript コード観測", "TYPESCRIPT / CODE METRICS", "規模 1 · 型安全 1", "alpha", "全体サマリー", "overview-table"} {
 		if !strings.Contains(gotHTML, want) {
 			t.Errorf("Snapshot HTML missing %q", want)
 		}
+	}
+
+	var diffHTML bytes.Buffer
+	if err := SnapshotWithBaseline(&diffHTML, report, BaselineFrom(report), cfg); err != nil {
+		t.Fatalf("SnapshotWithBaseline failed: %v", err)
+	}
+	if !strings.Contains(diffHTML.String(), `"Functions":2`) {
+		t.Errorf("SnapshotWithBaseline HTML missing baseline payload")
+	}
+
+	// 比較元の単位または ID が異なる場合は拒否する
+	badUnit := BaselineFrom(report)
+	badUnit.Metrics["lines"] = BaselineMetric{ID: "B02", Unit: "ms"}
+	if err := SnapshotWithBaseline(&bytes.Buffer{}, report, badUnit, cfg); err == nil || !strings.Contains(err.Error(), "単位") {
+		t.Errorf("expected unit mismatch error, got %v", err)
+	}
+
+	// 比較元と IncludeTests が異なる場合は拒否する
+	badTests := BaselineFrom(report)
+	badTests.IncludeTests = true
+	if err := SnapshotWithBaseline(&bytes.Buffer{}, report, badTests, cfg); err == nil || !strings.Contains(err.Error(), "テスト") {
+		t.Errorf("expected IncludeTests mismatch error, got %v", err)
 	}
 
 	var md bytes.Buffer

@@ -31,10 +31,13 @@ go run . --help
 # 1. YAML 定義の検証
 spotter check -config examples/ts-metrics.yaml
 
-# 2. 単一時点の HTML ダッシュボード生成
+# 2. 単一時点の HTML ダッシュボード生成（全指標サマリー付き）
 spotter report -config examples/ts-metrics.yaml examples/sample-before.json -o out/report.html
 
-# 3. 2 時点（変更前後など）の比較・推移 HTML 生成
+# 2b. 前回との差分つき単一時点レポート生成
+spotter report -config examples/ts-metrics.yaml -baseline examples/sample-before.json examples/sample-after.json -o out/report-diff.html
+
+# 3. 2 時点（変更前後など）の比較・推移 HTML 生成（全指標の前回差分＋スパークライン付き）
 spotter trend -config examples/ts-metrics.yaml examples/sample-before.json examples/sample-after.json -o out/trend.html
 
 # 4. 空の推移ビューアー生成（ブラウザへ JSON をドロップして比較）

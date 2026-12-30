@@ -13,12 +13,14 @@ const el = (tag, text) => {
   return node;
 };
 const label = (f) => f.File + ":" + f.Line + " " + f.Name;
+const areaOf = (file) => (file.includes("/") ? file.slice(0, file.indexOf("/")) : ".");
 const key = (axis) => $(axis).value,
   info = (axis) => metrics.find((m) => m.Key === key(axis));
-for (const s of [...new Set(all.map((f) => f.File.split("/")[0]))].sort())
-  $("area").add(new Option(s, s));
+for (const s of [...new Set(all.map((f) => areaOf(f.File)))].sort())
+  $("area").add(new Option(s === "." ? "直下" : s, s));
 for (const a of ["x", "y"]) for (const m of metrics) $(a).add(new Option(m.ID + " " + m.Label, m.Key));
 const byKey = new Map(metrics.map((m) => [m.Key, m]));
+const viewByKey = new Map(views.map((v) => [v.Key, v]));
 const lenses = new Map(report.Lenses.map((l) => [l.Key, l]));
 const audit = report.Audit;
 const sampleSize = Number($("audit").dataset.minimum);
@@ -373,7 +375,7 @@ function update() {
     area = key("area");
   filtered = all.filter(
     (f) =>
-      (!area || f.File.split("/")[0] === area) &&
+      (!area || areaOf(f.File) === area) &&
       label(f).toLowerCase().includes(q) &&
       (!$("only").checked || value(f, key("x")) > 0),
   );
@@ -452,8 +454,283 @@ $("clear").onclick = () => {
   rows();
   plot();
 };
+function signedDiff(delta) {
+  if (delta === null || delta === undefined || !Number.isFinite(delta)) return "";
+  if (delta === 0) return "±0";
+  const abs = Math.abs(delta);
+  let text = val(abs);
+  if (text === "0") {
+    text = abs >= 1e-6 ? Number(abs.toPrecision(2)).toString() : abs.toExponential(1);
+  }
+  return (delta > 0 ? "+" : "−") + text;
+}
+function deltaTag(delta, suffix = "") {
+  if (delta === null || delta === undefined || !Number.isFinite(delta)) return null;
+  const tag = el("span", signedDiff(delta) + suffix);
+  tag.className = "delta " + (delta > 0 ? "up" : delta < 0 ? "down" : "flat");
+  return tag;
+}
+function sectionOf(m) {
+  return viewByKey.get(m.Key)?.Section || m.Group || "指標";
+}
+function maxFunctionOf(metricKey) {
+  let best = null,
+    bestVal = -1;
+  for (const f of all) {
+    const v = f.Values[metricKey];
+    if (v > bestVal) {
+      bestVal = v;
+      best = f;
+    }
+  }
+  return bestVal > 0 ? best : null;
+}
+function baselineMetricDelta(metricKey) {
+  if (!baseline || !baseline.Summary || !Object.hasOwn(baseline.Summary, metricKey)) return null;
+  const cur = report.Summary[metricKey],
+    prev = baseline.Summary[metricKey];
+  const curP = audit.Profiles[metricKey],
+    prevP = baseline.Profiles && Object.hasOwn(baseline.Profiles, metricKey) ? baseline.Profiles[metricKey] : null;
+  const curRate = all.length ? (100 * curP.NonZero) / all.length : 0;
+  const prevRate = prevP && baseline.Functions > 0 ? (100 * prevP.NonZero) / baseline.Functions : null;
+  return {
+    median: cur.Median - prev.Median,
+    p90: cur.P90 - prev.P90,
+    max: cur.Max - prev.Max,
+    rate: prevRate !== null ? curRate - prevRate : null,
+  };
+}
+function hasBaselineChange(d) {
+  if (!d) return false;
+  return d.median !== 0 || d.p90 !== 0 || d.max !== 0 || (d.rate !== null && Math.abs(d.rate) > 1e-9);
+}
+function populateOverview() {
+  const hasBase = !!(baseline && baseline.Summary);
+  if (hasBase) {
+    const fileDiff = report.Files - baseline.Files,
+      fnDiff = all.length - baseline.Functions;
+    const badge = $("overview-baseline");
+    badge.hidden = false;
+    badge.textContent =
+      "前回比: " +
+      (baseline.Label || "前回") +
+      " → " +
+      (report.Label || "今回") +
+      "（ファイル " +
+      signedDiff(fileDiff) +
+      " · 関数 " +
+      signedDiff(fnDiff) +
+      "）";
+    $("overview-changed-label").hidden = false;
+    $("overview-sort").querySelector('option[value="diff"]').hidden = false;
+  }
+
+  // 主要指標カード（Rank 優先、最大 6 件）
+  const ranked = metrics
+    .map((m, idx) => ({ m, idx, rank: viewByKey.get(m.Key)?.Rank || 0 }))
+    .sort((a, b) => {
+      if (a.rank > 0 && b.rank > 0) return a.rank - b.rank;
+      if (a.rank > 0) return -1;
+      if (b.rank > 0) return 1;
+      return a.idx - b.idx;
+    })
+    .slice(0, 6);
+  $("overview-cards").replaceChildren();
+  for (const { m } of ranked) {
+    const s = report.Summary[m.Key],
+      p = audit.Profiles[m.Key],
+      d = baselineMetricDelta(m.Key),
+      topFn = maxFunctionOf(m.Key);
+    const card = el("article", "");
+    card.className = "overview-card";
+    const head = el("div", "");
+    head.className = "card-head";
+    head.append(
+      button(m.ID + " " + m.Label, () => explore(m.Key, reference(m.Key))),
+      el("small", m.Unit),
+    );
+    const nums = el("div", "");
+    nums.className = "card-nums";
+    const p90El = el("span", "");
+    p90El.append(el("small", "P90 "), el("strong", val(s.P90)));
+    if (d) {
+      const t = deltaTag(d.p90);
+      if (t) p90El.append(t);
+    }
+    const maxEl = el("span", "");
+    maxEl.append(el("small", "最大 "), el("b", val(s.Max)));
+    if (d) {
+      const t = deltaTag(d.max);
+      if (t) maxEl.append(t);
+    }
+    const medEl = el("span", "");
+    medEl.append(el("small", "中央値 " + val(s.Median)));
+    nums.append(p90El, maxEl, medEl);
+    const rate = Math.round((100 * p.NonZero) / all.length);
+    const top = el("div", "");
+    top.className = "card-top";
+    top.append(el("span", "非ゼロ " + p.NonZero + "/" + all.length + " (" + rate + "%)"));
+    if (topFn) {
+      top.append(
+        el("span", " · 最大: "),
+        button(topFn.Name, () => {
+          select(topFn);
+          $("compare").scrollIntoView();
+        }),
+      );
+    }
+    card.append(head, nums, top);
+    $("overview-cards").append(card);
+  }
+
+  // グループ選択肢
+  const groups = [...new Set(metrics.map(sectionOf))];
+  $("overview-group").replaceChildren(new Option("すべて (" + metrics.length + ")", ""));
+  for (const g of groups) {
+    const count = metrics.filter((m) => sectionOf(m) === g).length;
+    $("overview-group").add(new Option(g + " (" + count + ")", g));
+  }
+
+  // ディレクトリ別概況
+  const areaMap = new Map();
+  for (const f of all) {
+    const a = areaOf(f.File);
+    if (!areaMap.has(a)) areaMap.set(a, { files: new Set(), fns: [] });
+    const entry = areaMap.get(a);
+    entry.files.add(f.File);
+    entry.fns.push(f);
+  }
+  const repMetrics = ranked.slice(0, 2).map((r) => r.m);
+  const headRow = $("overview-areas-head");
+  headRow.replaceChildren(el("th", "対象"), el("th", "ファイル"), el("th", "関数"));
+  for (const rm of repMetrics) headRow.append(el("th", rm.Label + "（P90 / 最大）"));
+  const areaBody = $("overview-areas");
+  areaBody.replaceChildren();
+  const sortedAreas = [...areaMap.entries()].sort((a, b) => b[1].fns.length - a[1].fns.length);
+  $("overview-areas-wrap").hidden = sortedAreas.length <= 1;
+  for (const [areaName, info] of sortedAreas) {
+    const tr = el("tr", "");
+    const tdName = el("td", "");
+    tdName.append(
+      button(areaName === "." ? "直下" : areaName, () => {
+        $("area").value = areaName;
+        update();
+        $("settings").scrollIntoView();
+      }),
+    );
+    tr.append(tdName, el("td", String(info.files.size)), el("td", String(info.fns.length)));
+    for (const rm of repMetrics) {
+      const vals = info.fns.map((f) => f.Values[rm.Key]).sort((a, b) => a - b);
+      const p90 = metricStatistics.p90.reduce(vals);
+      const mx = vals[vals.length - 1];
+      tr.append(el("td", val(p90) + " / " + val(mx)));
+    }
+    areaBody.append(tr);
+  }
+
+  renderOverviewTable();
+}
+
+function renderOverviewTable() {
+  const group = $("overview-group").value,
+    q = $("overview-query").value.trim().toLowerCase(),
+    sortBy = $("overview-sort").value,
+    onlyChanged = $("overview-changed").checked;
+  let list = metrics.map((m, idx) => {
+    const s = report.Summary[m.Key],
+      p = audit.Profiles[m.Key],
+      d = baselineMetricDelta(m.Key);
+    return { m, idx, s, p, d, sec: sectionOf(m) };
+  });
+  if (group) list = list.filter((item) => item.sec === group);
+  if (q) {
+    list = list.filter((item) =>
+      (item.m.ID + " " + item.m.Label + " " + item.m.Definition + " " + item.sec)
+        .toLowerCase()
+        .includes(q),
+    );
+  }
+  if (onlyChanged) list = list.filter((item) => hasBaselineChange(item.d));
+  if (sortBy === "nonzero") {
+    list.sort((a, b) => b.p.NonZero - a.p.NonZero || a.idx - b.idx);
+  } else if (sortBy === "distinct") {
+    list.sort((a, b) => b.p.Distinct - a.p.Distinct || a.idx - b.idx);
+  } else if (sortBy === "diff") {
+    const mag = (d) =>
+      d ? Math.max(Math.abs(d.max), Math.abs(d.p90), Math.abs(d.median), Math.abs(d.rate || 0)) : -1;
+    list.sort((a, b) => mag(b.d) - mag(a.d) || a.idx - b.idx);
+  }
+
+  $("overview-count").textContent = list.length + " / " + metrics.length + " 指標を表示";
+  const body = $("overview-table");
+  body.replaceChildren();
+  for (const { m, s, p, d, sec } of list) {
+    const tr = el("tr", "");
+    const tdName = el("td", "");
+    tdName.append(
+      button(m.ID + " " + m.Label, () => explore(m.Key, reference(m.Key))),
+      el("small", sec + " · " + m.Unit + (m.Definition ? " — " + m.Definition : "")),
+    );
+
+    const ratePct = (100 * p.NonZero) / all.length;
+    const tdRate = el("td", "");
+    tdRate.className = "rate-cell";
+    const rateText = el("span", p.NonZero + "/" + all.length + " (" + Math.round(ratePct) + "%)");
+    tdRate.append(rateText);
+    if (d && d.rate !== null) {
+      const t = deltaTag(Math.abs(d.rate) <= 1e-9 ? 0 : d.rate, "pt");
+      if (t) tdRate.append(t);
+    }
+    const track = el("span", ""),
+      fill = el("span", "");
+    track.className = "rate-track";
+    fill.className = "rate-fill";
+    fill.style.width = ratePct.toFixed(1) + "%";
+    track.append(fill);
+    tdRate.append(track);
+
+    const numCell = (v, delta) => {
+      const td = el("td", val(v));
+      if (delta !== null && delta !== undefined) {
+        const t = deltaTag(delta);
+        if (t) td.append(t);
+      }
+      return td;
+    };
+
+    const tdTop = el("td", "");
+    const topFn = maxFunctionOf(m.Key);
+    if (topFn) {
+      tdTop.append(
+        button(topFn.Name, () => {
+          select(topFn);
+          $("compare").scrollIntoView();
+        }),
+        el("small", topFn.File + ":" + topFn.Line),
+      );
+    } else {
+      tdTop.textContent = "—";
+    }
+
+    tr.append(
+      tdName,
+      tdRate,
+      numCell(s.Median, d?.median),
+      numCell(s.P90, d?.p90),
+      numCell(s.Max, d?.max),
+      tdTop,
+    );
+    body.append(tr);
+  }
+}
+
+for (const id of ["overview-group", "overview-query", "overview-sort", "overview-changed"]) {
+  $(id).oninput = renderOverviewTable;
+}
+
 if (all.length) {
   window.onresize = plot;
+  populateOverview();
   populateAudit();
   compare();
   update();

@@ -20,6 +20,7 @@
     </header>
     <main>
       <nav class="row" style="margin-bottom: 12px">
+        {{if .Functions}}<a href="#overview">全体サマリー</a>{{end}}
         {{if .Review}}<a href="#review">関数と宣言の関係</a>{{end}}
         {{if .Functions}}<a href="#settings">関数を探す</a><a href="#compare">指標を比較</a
         ><a href="#audit">全体の傾向と重複箇所</a>{{end}}
@@ -53,6 +54,52 @@
       {{end}}
       {{if not .Functions}}<p>関数の実装がないため、{{len .Metrics}}指標は集計していません。</p>{{end}}
       <div id="metrics" {{if not .Functions}}hidden{{end}}>
+      <section id="overview">
+        <div class="row">
+          <h2>全体サマリー（全 {{len .Metrics}} 指標）</h2>
+          <span id="overview-baseline" class="pill" hidden></span>
+        </div>
+        <p class="muted">全関数の生値から集計した概況です。指標名を押すと散布図の軸に設定し、関数名を押すと比較欄へ追加します。</p>
+        <div id="overview-cards" class="overview-cards"></div>
+        <div class="row overview-controls">
+          <label>グループ<select id="overview-group"><option value="">すべて</option></select></label>
+          <label>指標を検索<input type="search" id="overview-query" placeholder="ID・指標名・定義" /></label>
+          <label>並び順<select id="overview-sort">
+            <option value="order">定義順</option>
+            <option value="nonzero">非ゼロ率が高い順</option>
+            <option value="distinct">値の種類が多い順</option>
+            <option value="diff" hidden>前回差分の大きい順</option>
+          </select></label>
+          <label class="toggle" id="overview-changed-label" hidden><input type="checkbox" id="overview-changed" />前回から変化ありのみ</label>
+        </div>
+        <p id="overview-count" class="muted"></p>
+        <div class="scroll overview-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>指標</th>
+                <th>非ゼロ率</th>
+                <th>中央値</th>
+                <th>P90</th>
+                <th>最大</th>
+                <th>最大の関数</th>
+              </tr>
+            </thead>
+            <tbody id="overview-table"></tbody>
+          </table>
+        </div>
+        <details id="overview-areas-wrap">
+          <summary>ディレクトリ別の概況</summary>
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr id="overview-areas-head"></tr>
+              </thead>
+              <tbody id="overview-areas"></tbody>
+            </table>
+          </div>
+        </details>
+      </section>
       <p>
         {{if eq (len .Metrics) 1}}棒の長さは該当する関数とメソッドの数を表します。{{else}}点は関数またはメソッドを表します。{{end}}同じ役割の関数を選び、どこを読み返すとよいか調べます。値の大小だけで良否は決まりません。
       </p>
@@ -194,6 +241,7 @@
     <script>
       const report = {{.Report}};
       const views = {{.Views}};
+      const baseline = {{.Baseline}};
       {{template "statistics.js"}}
       {{template "distribution.js"}}
       {{template "dashboard.js"}}

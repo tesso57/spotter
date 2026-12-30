@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"flag"
 	"fmt"
 	"io"
@@ -46,7 +47,7 @@ func printUsage(w io.Writer) {
 	fmt.Fprint(w, `spotter - YAML で計測ツールを定義する言語非依存のコード指標ビューアー
 
 使い方:
-  spotter report [-config tools.yaml] [-label '...'] [-o out.html] [report.json | -target <dir>]
+  spotter report [-config tools.yaml] [-baseline prev.json] [-label '...'] [-o out.html] [report.json | -target <dir>]
   spotter trend  [-config tools.yaml] [-label '...'] [-o out.html] [before.json after.json ...]
   spotter trend  -config tools.yaml -history <ref> [-months 12] [-o out.html] <dir>
   spotter audit  [-config tools.yaml] [-label '...'] [-o audit.md] [report.json | -target <dir>]
@@ -61,18 +62,15 @@ func loadOptionalConfig(path string) (*schema.Config, error) {
 	return schema.LoadConfig(path)
 }
 
-func openOutput(path string, stdout io.Writer) (io.Writer, func() error, error) {
+func writeOutput(path string, data []byte, stdout io.Writer) error {
 	if path == "" || path == "-" {
-		return stdout, func() error { return nil }, nil
+		_, err := stdout.Write(data)
+		return err
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return nil, nil, err
+		return err
 	}
-	f, err := os.Create(path)
-	if err != nil {
-		return nil, nil, err
-	}
-	return f, f.Close, nil
+	return os.WriteFile(path, data, 0o644)
 }
 
 func parseFlags(fs *flag.FlagSet, args []string) error {
@@ -130,11 +128,15 @@ func runSnapshot(mode string, args []string, stdin io.Reader, stdout io.Writer) 
 	configPath := fs.String("config", "", "YAML 計測ツール定義ファイル")
 	label := fs.String("label", "", "画面に表示するラベル")
 	target := fs.String("target", "", "runner.command へ渡す計測対象パス")
+	baselinePath := fs.String("baseline", "", "前回差分を表示するための比較元 JSON ファイル（report のみ）")
 	tests := fs.Bool("tests", false, "runner 実行時にテストを含める")
 	review := fs.Bool("review", false, "runner 実行時に追加分析を含める")
 	outPath := fs.String("o", "", "出力先ファイル（省略時は標準出力）")
 	if err := parseFlags(fs, args); err != nil {
 		return err
+	}
+	if mode == "audit" && *baselinePath != "" {
+		return fmt.Errorf("-baseline は report でのみ指定できます")
 	}
 
 	cfg, err := loadOptionalConfig(*configPath)
@@ -142,27 +144,38 @@ func runSnapshot(mode string, args []string, stdin io.Reader, stdout io.Writer) 
 		return err
 	}
 
+	var base *viewer.Baseline
+	if *baselinePath != "" {
+		rawBase, err := os.ReadFile(*baselinePath)
+		if err != nil {
+			return fmt.Errorf("比較元 JSON を読めません: %w", err)
+		}
+		baseReport, err := schema.ParseReport(rawBase, cfg, "")
+		if err != nil {
+			return fmt.Errorf("比較元 JSON (%s): %w", *baselinePath, err)
+		}
+		if baseReport.Label == "" {
+			baseReport.Label = filepath.Base(*baselinePath)
+		}
+		base = viewer.BaselineFrom(baseReport)
+	}
+
 	report, err := loadOrRunReport(cfg, *target, *label, *tests, *review, fs.Args(), stdin)
 	if err != nil {
 		return err
 	}
 
-	out, closeOut, err := openOutput(*outPath, stdout)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = closeOut() }()
-
+	var buf bytes.Buffer
 	if mode == "audit" {
-		if err := viewer.Audit(out, report, cfg); err != nil {
+		if err := viewer.Audit(&buf, report, cfg); err != nil {
 			return err
 		}
 	} else {
-		if err := viewer.Snapshot(out, report, cfg); err != nil {
+		if err := viewer.SnapshotWithBaseline(&buf, report, base, cfg); err != nil {
 			return err
 		}
 	}
-	return closeOut()
+	return writeOutput(*outPath, buf.Bytes(), stdout)
 }
 
 func loadOrRunReport(cfg *schema.Config, target, label string, tests, review bool, pos []string, stdin io.Reader) (schema.Report, error) {
@@ -261,16 +274,11 @@ func runTrend(args []string, stdout io.Writer) error {
 		return fmt.Errorf("空の推移ビューアーを生成するには -config <yaml> で指標を定義してください")
 	}
 
-	out, closeOut, err := openOutput(*outPath, stdout)
-	if err != nil {
+	var buf bytes.Buffer
+	if err := viewer.Trend(&buf, series, cfg); err != nil {
 		return err
 	}
-	defer func() { _ = closeOut() }()
-
-	if err := viewer.Trend(out, series, cfg); err != nil {
-		return err
-	}
-	return closeOut()
+	return writeOutput(*outPath, buf.Bytes(), stdout)
 }
 
 func runCheck(args []string, stdout io.Writer) error {

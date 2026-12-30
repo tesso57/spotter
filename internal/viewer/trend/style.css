@@ -993,3 +993,82 @@ dialog::backdrop {
 .layout.single {
   grid-template-columns: minmax(0, 1fr);
 }
+
+.overview {
+  margin-top: 18px;
+  padding: 18px 20px;
+  border-radius: 14px;
+  border: 1px solid var(--edge);
+  background: var(--paper);
+}
+.overview h2 {
+  font-size: 17px;
+  margin: 0;
+}
+.overview-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  align-items: end;
+  margin: 12px 0 8px;
+}
+.overview-controls label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+  min-width: 150px;
+}
+.overview-controls label.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+  min-width: auto;
+  padding-bottom: 6px;
+}
+.overview-controls input[type="search"] {
+  min-width: 200px;
+}
+.overview-scroll {
+  max-height: 480px;
+  margin-top: 8px;
+}
+.overview-scroll thead th {
+  position: sticky;
+  top: 0;
+  background: var(--soft);
+  z-index: 1;
+}
+#overview-body tr.is-active {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+#overview-body td:first-child {
+  text-align: left;
+  max-width: 340px;
+}
+#overview-body .metric-link {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  font-weight: 600;
+  text-align: left;
+  display: block;
+}
+#overview-body .metric-link:hover {
+  color: var(--accent);
+}
+#overview-body .metric-sub {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+}
+#overview-body .mini-cell {
+  width: 96px;
+}
+#overview-body .mini-cell svg {
+  display: block;
+  width: 88px;
+  height: 28px;
+}

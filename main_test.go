@@ -23,8 +23,46 @@ func TestCLISubcommandsWithExamples(t *testing.T) {
 		if err := run([]string{"report", "-config", "examples/ts-metrics.yaml", "examples/sample-before.json"}, strings.NewReader(""), &out); err != nil {
 			t.Fatalf("report failed: %v", err)
 		}
-		if !strings.Contains(out.String(), "buildBoard") || !strings.Contains(out.String(), "TypeScript コード観測") {
+		if !strings.Contains(out.String(), "buildBoard") || !strings.Contains(out.String(), "TypeScript コード観測") || !strings.Contains(out.String(), "全体サマリー") {
 			t.Fatalf("unexpected report HTML")
+		}
+	})
+
+	t.Run("report with baseline", func(t *testing.T) {
+		var out bytes.Buffer
+		if err := run([]string{"report", "-config", "examples/ts-metrics.yaml", "-baseline", "examples/sample-before.json", "examples/sample-after.json"}, strings.NewReader(""), &out); err != nil {
+			t.Fatalf("report with baseline failed: %v", err)
+		}
+		if !strings.Contains(out.String(), "sample before") || !strings.Contains(out.String(), "sample after") {
+			t.Fatalf("unexpected baseline report HTML")
+		}
+	})
+
+	t.Run("audit rejects baseline", func(t *testing.T) {
+		var out bytes.Buffer
+		err := run([]string{"audit", "-config", "examples/ts-metrics.yaml", "-baseline", "examples/sample-before.json", "examples/sample-after.json"}, strings.NewReader(""), &out)
+		if err == nil || !strings.Contains(err.Error(), "-baseline") {
+			t.Fatalf("expected baseline rejection on audit, got %v", err)
+		}
+	})
+
+	t.Run("baseline mismatch preserves existing output file", func(t *testing.T) {
+		tmp := t.TempDir()
+		outFile := tmp + "/existing.html"
+		if err := os.WriteFile(outFile, []byte("keep-me"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		badBase := tmp + "/base.json"
+		curFile := tmp + "/cur.json"
+		_ = os.WriteFile(badBase, []byte(`{"Metrics":[{"Key":"x","ID":"M1","Label":"X","Unit":"s"}],"Functions":[{"File":"a.ts","Line":1,"Name":"f","Values":{"x":1}}]}`), 0o644)
+		_ = os.WriteFile(curFile, []byte(`{"Metrics":[{"Key":"x","ID":"M1","Label":"X","Unit":"ms"}],"Functions":[{"File":"a.ts","Line":1,"Name":"f","Values":{"x":1000}}]}`), 0o644)
+		var out bytes.Buffer
+		if err := run([]string{"report", "-baseline", badBase, "-o", outFile, curFile}, strings.NewReader(""), &out); err == nil {
+			t.Fatal("expected unit mismatch error")
+		}
+		got, err := os.ReadFile(outFile)
+		if err != nil || string(got) != "keep-me" {
+			t.Fatalf("existing output file was overwritten: got=%q err=%v", string(got), err)
 		}
 	})
 

@@ -16,9 +16,70 @@ import (
 //go:embed statistics.js report/*.html report/*.js report/*.css trend/*.html trend/*.js trend/*.css
 var pages embed.FS
 
+// BaselineMetric は比較元の指標定義（ID と単位の整合性検証用）。
+type BaselineMetric struct {
+	ID   string `json:"ID"`
+	Unit string `json:"Unit"`
+}
+
+// Baseline は単一時点レポートへ前回差分を表示するための比較元サマリー。
+type Baseline struct {
+	Label        string                         `json:"Label"`
+	IncludeTests bool                           `json:"IncludeTests"`
+	Files        int                            `json:"Files"`
+	Functions    int                            `json:"Functions"`
+	Metrics      map[string]BaselineMetric      `json:"Metrics"`
+	Summary      map[string]schema.Distribution `json:"Summary"`
+	Profiles     map[string]schema.Profile      `json:"Profiles"`
+}
+
+func BaselineFrom(r schema.Report) *Baseline {
+	metrics := make(map[string]BaselineMetric, len(r.Metrics))
+	for _, m := range r.Metrics {
+		metrics[m.Key] = BaselineMetric{ID: m.ID, Unit: m.Unit}
+	}
+	summary := make(map[string]schema.Distribution, len(r.Summary))
+	for k, v := range r.Summary {
+		summary[k] = v
+	}
+	profiles := make(map[string]schema.Profile, len(r.Audit.Profiles))
+	for k, v := range r.Audit.Profiles {
+		profiles[k] = v
+	}
+	return &Baseline{
+		Label:        r.Label,
+		IncludeTests: r.IncludeTests,
+		Files:        r.Files,
+		Functions:    len(r.Functions),
+		Metrics:      metrics,
+		Summary:      summary,
+		Profiles:     profiles,
+	}
+}
+
+func validateBaseline(r schema.Report, base *Baseline) error {
+	if base == nil {
+		return nil
+	}
+	if r.IncludeTests != base.IncludeTests {
+		return fmt.Errorf("比較元とテストを含める条件が異なります")
+	}
+	for _, m := range r.Metrics {
+		prev, ok := base.Metrics[m.Key]
+		if !ok {
+			continue
+		}
+		if prev.ID != m.ID || prev.Unit != m.Unit {
+			return fmt.Errorf("比較元の指標 %q の ID または単位が異なります (%s/%s != %s/%s)", m.Key, prev.ID, prev.Unit, m.ID, m.Unit)
+		}
+	}
+	return nil
+}
+
 type snapshotPage struct {
 	schema.Report
 	Views        []schema.Panel
+	Baseline     *Baseline
 	PageTitle    string
 	BannerTag    string
 	FooterNote   string
@@ -33,6 +94,13 @@ type trendPage struct {
 }
 
 func Snapshot(out io.Writer, r schema.Report, cfg *schema.Config) error {
+	return SnapshotWithBaseline(out, r, nil, cfg)
+}
+
+func SnapshotWithBaseline(out io.Writer, r schema.Report, base *Baseline, cfg *schema.Config) error {
+	if err := validateBaseline(r, base); err != nil {
+		return err
+	}
 	views := r.Views
 	if len(views) == 0 {
 		views = schema.BuildPanels(r.Metrics, r.Functions, nil, cfg)
@@ -40,6 +108,7 @@ func Snapshot(out io.Writer, r schema.Report, cfg *schema.Config) error {
 	page := snapshotPage{
 		Report:       r,
 		Views:        views,
+		Baseline:     base,
 		PageTitle:    snapshotTitle(r, cfg),
 		BannerTag:    bannerTag(r, cfg),
 		FooterNote:   footerNote(cfg),

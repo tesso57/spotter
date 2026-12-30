@@ -479,3 +479,123 @@ input:focus-visible {
   border-radius: inherit;
   background: #087e71;
 }
+
+#overview {
+  scroll-margin-top: 12px;
+}
+.overview-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  margin: 12px 0 16px;
+}
+.overview-card {
+  border: 1px solid #d4e1e2;
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: #f9fcfc;
+  display: grid;
+  gap: 4px;
+}
+.overview-card .card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.overview-card .card-head button {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #125c70;
+  font-weight: 700;
+  text-align: left;
+}
+.overview-card .card-nums {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+}
+.overview-card .card-nums strong {
+  font-size: 20px;
+}
+.overview-card .card-top {
+  font-size: 12px;
+  color: #526b72;
+  overflow-wrap: anywhere;
+}
+.overview-card .card-top button {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #125c70;
+  font-size: 12px;
+  text-align: left;
+}
+.overview-controls {
+  margin: 12px 0 6px;
+  align-items: end;
+}
+.overview-controls label {
+  min-width: min(190px, 100%);
+}
+.overview-controls .toggle {
+  align-self: center;
+}
+.overview-scroll {
+  max-height: 540px;
+}
+.overview-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.rate-cell {
+  min-width: 120px;
+}
+.rate-track {
+  display: block;
+  height: 7px;
+  background: #e4eded;
+  border-radius: 4px;
+  overflow: hidden;
+  margin-top: 4px;
+}
+.rate-fill {
+  display: block;
+  height: 100%;
+  background: #087e71;
+  border-radius: inherit;
+}
+.delta {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  margin-left: 4px;
+  white-space: nowrap;
+}
+.delta.up {
+  color: #b5471c;
+  background: #fdf1ec;
+}
+.delta.down {
+  color: #0d6f5c;
+  background: #e6f7f1;
+}
+.delta.flat {
+  color: #526b72;
+  background: #eef3f4;
+}
+#overview-areas-wrap {
+  margin: 14px 0 0;
+  padding: 12px 14px;
+}
+#overview-table td:last-child,
+#overview-table th:last-child {
+  text-align: left;
+  max-width: 240px;
+}
