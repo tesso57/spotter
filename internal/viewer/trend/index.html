@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+  <title>{{.PageTitle}}{{if .Title}} | {{.Title}}{{end}}</title>
+  <style>{{template "style.css"}}</style>
+</head>
+<body>
+<header>
+  <div class="wrap spread">
+    <div class="brand">
+      <svg width="42" height="38" viewBox="0 0 42 38" aria-hidden="true">
+        <g fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+          <path stroke="#84ead3" d="M3 27 13 15 22 21 37 5"/>
+          <path stroke="#ffffff" d="M3 35 13 25 22 30 37 16"/>
+        </g>
+        <circle cx="37" cy="5" r="4" fill="#84ead3"/>
+      </svg>
+      <div><h1>{{.PageTitle}}</h1><p id="subtitle"></p></div>
+    </div>
+    <div class="actions">
+      <button id="manage"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6h16v11H2zM3 6V3h6l2 3M7 11.5h6m-3-3v6"/></svg>計測データ<span id="snap-count"></span></button>
+      <button id="save-page" title="表示設定と、絞り込み前の全データを保存">HTML を保存</button>
+      <button id="download"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>CSV を保存</button>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <noscript>この画面には JavaScript が必要です。</noscript>
+  <section id="start" hidden>
+    <h2>計測した JSON を読み込む</h2>
+    <p>比較する2時点以上のファイルをここにドロップしてください。順序はあとから変更できます。</p>
+    <button class="primary" id="start-open">ファイルを選ぶ</button>
+    <p class="note">事前に計測ツールで同じ範囲を計測した JSON を用意します。処理はブラウザ内で完結します。</p>
+  </section>
+  <div id="workspace" hidden>
+    <section class="toolbar" aria-label="比較条件">
+      <label class="scope"><span>対象</span><select id="area"></select></label>
+      <div class="range">
+        <label><span class="badge a">A</span><select id="from" aria-label="比較元の時点"></select></label>
+        <span class="range-arrow" aria-hidden="true">→</span>
+        <label><span class="badge b">B</span><select id="to" aria-label="比較先の時点"></select></label>
+      </div>
+      <label class="toggle" id="fixed-label"><input id="fixed" type="checkbox">全時点に共通する関数のみ</label>
+      <button id="reset" class="text-button">初期表示に戻す</button>
+    </section>
+    <div class="layout">
+      <section class="chart-panel">
+        <div class="spread chart-heading">
+          <div class="metric-picker"><select id="metric" aria-label="指標を選ぶ"></select></div>
+          <div class="segments" id="stats" role="group" aria-label="関数ごとの値の集計方法">
+          </div>
+        </div>
+        <div id="numbers" class="numbers" aria-live="polite"></div>
+        <div class="legend" id="legend">
+          <span><i></i>各時点の全関数</span>
+          <label class="toggle"><input id="overlay" type="checkbox" checked><i></i><span id="cohort-label"></span></label>
+        </div>
+        <div class="plot" id="plot"></div>
+        <div class="spread under">
+          <small id="chart-note"></small>
+          <label class="toggle"><input type="checkbox" id="zero">縦軸を0から表示</label>
+        </div>
+        <details id="readout">
+          <summary>指標の定義と各時点の値</summary>
+          <p id="definition"></p>
+          <p class="note" id="how"></p>
+          <div class="table-scroll"><table><thead id="data-head"></thead><tbody id="data-body"></tbody></table></div>
+        </details>
+      </section>
+      <aside>
+        <div class="spread"><h2>ほかの指標</h2><small id="other-stat"></small></div>
+        <div id="others"></div>
+        <p class="note">値は B、増減は A との差です。項目を選ぶと、グラフと一覧が切り替わります。</p>
+      </aside>
+    </div>
+    <section class="changes">
+      <div class="spread">
+        <h2 id="change-title">関数ごとの変化</h2>
+        <input id="filter" type="search" aria-label="関数名・パスで絞り込み" placeholder="関数名・パスで絞り込み">
+      </div>
+      <p id="change-note" class="note"></p>
+      <div id="tabs" role="group" aria-label="変化の種類で絞り込み"></div>
+      <div id="change-list"></div>
+      <div class="spread pager"><span id="page-info" aria-live="polite"></span><div><button id="previous">前へ</button> <button id="next">次へ</button></div></div>
+    </section>
+    <footer>
+      <p id="coverage"></p><p>HTML には絞り込み前の全データとグラフの設定、CSV には選んだ指標の各時点の値を保存します。</p>
+      <p>関数は相対パスとレシーバーを含む名前で照合します。移動や改名は片側だけの記録になります。数値の増減だけではコードの良否は決まりません。</p>
+    </footer>
+  </div>
+</main>
+<dialog id="files" aria-labelledby="files-title">
+  <div class="spread dialog-top"><h2 id="files-title">計測データ</h2><button data-dismiss="files">閉じる</button></div>
+  <div class="dialog-content">
+    <div id="drop">
+      <b>計測 JSON を選択またはドロップ</b>
+      <p>第1〜3版の出力に対応。比較するディレクトリとテストの有無をそろえてください。</p>
+      <input type="file" id="pick" multiple accept=".json,application/json" hidden>
+      <div class="actions"><button class="primary" id="append">追加する</button><button id="replace">全件を入れ替える</button></div>
+    </div>
+    <p role="alert" id="upload-status"></p>
+    <h3>表示順</h3>
+    <p class="note">上から順に左から描きます。追加時は選択した順です。ここでの変更は元のファイルに影響しません。</p>
+    <ol id="sources"></ol>
+  </div>
+  <div class="spread dialog-bottom"><button data-dismiss="files">キャンセル</button><button id="apply" class="primary">グラフに反映</button></div>
+</dialog>
+<dialog id="detail" aria-labelledby="detail-title">
+  <div class="spread dialog-top"><h2 id="detail-title"></h2><button data-dismiss="detail">閉じる</button></div>
+  <div class="dialog-content">
+    <p id="detail-path" class="note"></p>
+    <div id="detail-numbers" class="numbers"></div>
+    <div class="plot small-chart" id="detail-plot"></div>
+    <div id="detail-data"></div>
+  </div>
+</dialog>
+<script id="data" type="application/json">{{.}}</script>
+<script id="trend-model">
+{{template "statistics.js"}}
+{{template "load.js"}}
+{{template "model.js"}}
+</script>
+<script>
+{{template "charts.js"}}
+{{template "app.js"}}
+{{template "changes.js"}}
+{{template "inputs.js"}}
+</script>
+</body>
+</html>

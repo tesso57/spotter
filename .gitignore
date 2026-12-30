@@ -1,0 +1,4 @@
+/out/
+/spotter
+*.html
+!internal/viewer/**/*.html

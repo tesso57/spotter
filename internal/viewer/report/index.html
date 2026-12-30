@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'" />
+    <title>{{.PageTitle}}{{if .Label}} | {{.Label}}{{end}}</title>
+    <style>{{template "style.css"}}</style>
+  </head>
+  <body>
+    <header>
+      <div class="banner">
+        <div>
+          <small>{{.BannerTag}}　0{{.Version}}</small>
+          <h1>コードの読みやすさを比較する</h1>
+        </div>
+        <div>{{.Label}}<br />{{.Files}} ファイル · {{len .Functions}} 関数 · {{len .Metrics}} 指標</div>
+      </div>
+    </header>
+    <main>
+      <nav class="row" style="margin-bottom: 12px">
+        {{if .Review}}<a href="#review">関数と宣言の関係</a>{{end}}
+        {{if .Functions}}<a href="#settings">関数を探す</a><a href="#compare">指標を比較</a
+        ><a href="#audit">全体の傾向と重複箇所</a>{{end}}
+      </nav>
+      {{if .Review}}
+      <section id="review">
+        <div class="row">
+          <h2>関数と宣言の関係を調べる</h2>
+          <span class="pill">レビュー候補 · 合否の判定なし</span>
+        </div>
+        <div id="review-modes" class="jump" role="group" aria-label="確認する観点"></div>
+        <div class="row review-controls">
+          <label>関係を絞り込む<input type="search" id="review-query" placeholder="関数・型・呼び出し先・パス" /></label>
+          <label id="review-kind-label">観点<select id="review-kind"></select></label>
+          <label id="review-mode-label">一致の種類<select id="review-mode">
+            <option value="all">すべての一致</option>
+            <option value="exact">元の字句で一致</option>
+            <option value="pattern">識別子の同一視で初めて一致</option>
+          </select></label>
+          <label class="toggle" id="review-mutual-label"><input type="checkbox" id="review-mutual" checked />互いに最長の組だけ</label>
+          <button id="review-reset">条件を戻す</button>
+        </div>
+        <p id="review-hint" class="muted"></p>
+        <div class="row review-total">
+          <b id="review-total" aria-live="polite"></b>
+          <div><button id="review-prev">前へ</button> <button id="review-next">次へ</button></div>
+        </div>
+        <div id="review-list"></div>
+        <p id="review-note" class="muted"></p>
+      </section>
+      {{end}}
+      {{if not .Functions}}<p>関数の実装がないため、{{len .Metrics}}指標は集計していません。</p>{{end}}
+      <div id="metrics" {{if not .Functions}}hidden{{end}}>
+      <p>
+        {{if eq (len .Metrics) 1}}棒の長さは該当する関数とメソッドの数を表します。{{else}}点は関数またはメソッドを表します。{{end}}同じ役割の関数を選び、どこを読み返すとよいか調べます。値の大小だけで良否は決まりません。
+      </p>
+      <section>
+        <div class="row">
+          <h2>確認したいことから選ぶ</h2>
+          <span class="muted">指標の組み合わせを変更</span>
+        </div>
+        <div class="jump" id="preset"></div>
+        <p id="reason"></p>
+      </section>
+      <section id="settings">
+        <div class="row">
+          <label
+            >対象<select id="area">
+              <option value="">すべて</option>
+            </select></label
+          >
+          <label>関数名・ファイル名<input id="query" placeholder="例：handler / service" /></label>
+          <label>横軸 X<select id="x"></select></label>
+          <label>縦軸 Y<select id="y"></select></label>
+        </div>
+        <div class="row" style="margin-top: 12px">
+          <label class="toggle"><input id="only" type="checkbox" />{{if eq (len .Metrics) 1}}値{{else}}横軸{{end}}が 0 の関数を隠す</label>
+          <label class="toggle"><input id="focus" type="checkbox" />内訳のある軸は「注目」だけで比較</label>
+          <button id="reset">条件を戻す</button>
+        </div>
+        <p class="muted" id="split-note"></p>
+      </section>
+      <div class="grid">
+        <section>
+          <div class="row">
+            <h2 id="caption"></h2>
+            <span id="count"></span>
+          </div>
+          <div id="distribution" hidden></div>
+          <canvas id="plot" aria-label="2指標の散布図。値は下の表でも確認できます。"></canvas>
+          <p class="muted" id="hint"></p>
+        </section>
+        <section>
+          <h2>選択範囲の分布</h2>
+          <div id="stats"></div>
+        </section>
+      </div>
+      <section>
+        <div class="row">
+          <h2>関数一覧</h2>
+          <a href="#compare" id="goto">A / B を比較</a>
+          <select id="order" aria-label="表示順">
+            <option value="x">X の大きい順</option>
+            <option value="y">Y の大きい順</option>
+          </select>
+        </div>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>関数 / 場所</th>
+                <th id="hx"></th>
+                <th id="hy"></th>
+                <th>比較</th>
+              </tr>
+            </thead>
+            <tbody id="list"></tbody>
+          </table>
+        </div>
+        <div class="row">
+          <button id="prev">前へ</button><span id="num"></span><button id="next">次へ</button>
+        </div>
+      </section>
+      <section id="compare">
+        <div class="row">
+          <h2>{{len .Metrics}} 指標の定義と比較</h2>
+          <button id="clear">選択を解除</button>
+        </div>
+        <p class="muted">{{groups .Metrics}}。3つ目を選ぶと古い選択を外します。</p>
+        <div id="selected"></div>
+        <div id="details"></div>
+        <p class="muted">
+          表は各関数の生値を比較します。色付きの行は差が見える桁まで表示します。内訳は該当行を示し、同じ行の複数箇所をそれぞれ数えます。絞り込みを変えても選択した関数は残ります。
+        </p>
+        <div class="scroll">
+          <table>
+            <thead id="names"></thead>
+            <tbody id="catalog"></tbody>
+          </table>
+        </div>
+      </section>
+      <section id="audit" data-minimum="{{sampleSize}}">
+        <div class="row">
+          <h2>指標を点検する</h2>
+          <span class="pill">全対象 · 絞り込み前の生値</span>
+        </div>
+        <div id="highlights" class="summary-grid"></div>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>指標</th>
+                <th>注目 / 別枠</th>
+                <th>全件</th>
+                <th>注目</th>
+                <th>別枠</th>
+                <th>該当関数 → 注目あり</th>
+              </tr>
+            </thead>
+            <tbody id="parts"></tbody>
+          </table>
+        </div>
+        <details>
+          <summary>同じ本体を持つ関数の一覧</summary>
+          <p class="muted">
+            本体が実コード{{bodyLines}}行以上で、コメントを除いた字句列が一致するもの。変更を同時に行う必要があるか両方を確認します。意味の一致や共通化の必要性は保証しません。
+          </p>
+          <p id="group-selection" aria-live="polite"></p>
+          <a href="#compare">選んだ関数を比較する</a>
+          <div id="groups"></div>
+        </details>
+        <details>
+          <summary>一緒に動きやすい指標の組</summary>
+          <p class="muted">
+            全対象で同順位を平均した Spearman
+            順位相関の絶対値が{{rho}}以上。定数列を除き、{{sampleSize}}関数未満は保留します。高い相関だけを根拠に指標を削除しません。
+          </p>
+          <div class="jump" id="related"></div>
+        </details>
+        <details>
+          <summary>出現が少ない指標</summary>
+          <p class="muted">非ゼロ率が1%未満。希少な失敗の手がかりも残しています。</p>
+          <div class="jump" id="rare"></div>
+        </details>
+      </section>
+      <a href="#settings">絞り込みに戻る</a>
+      </div>
+      <footer class="muted">
+        生成ファイルの除外 {{.Generated}} 件 · テストファイルの除外 {{.TestsSkipped}} 件 · {{.FooterNote}}
+      </footer>
+    </main>
+    <script>
+      const report = {{.Report}};
+      const views = {{.Views}};
+      {{template "statistics.js"}}
+      {{template "distribution.js"}}
+      {{template "dashboard.js"}}
+      {{if .Review}}{{template "review.js"}}{{end}}
+    </script>
+  </body>
+</html>

@@ -1,0 +1,42 @@
+{
+  "Label": "sample before",
+  "Files": 2,
+  "Functions": [
+    {
+      "File": "src/game/board.ts",
+      "Line": 12,
+      "Name": "buildBoard",
+      "Values": {
+        "code_lines": 58,
+        "cyclomatic": 14,
+        "depth": 4,
+        "any_casts": 2
+      },
+      "Notes": {
+        "cyclomatic": "if 8 · loop 3 · logic 2"
+      }
+    },
+    {
+      "File": "src/game/board.ts",
+      "Line": 88,
+      "Name": "pickPort",
+      "Values": {
+        "code_lines": 18,
+        "cyclomatic": 4,
+        "depth": 2,
+        "any_casts": 0
+      }
+    },
+    {
+      "File": "src/ui/panel.ts",
+      "Line": 24,
+      "Name": "renderPanel",
+      "Values": {
+        "code_lines": 44,
+        "cyclomatic": 9,
+        "depth": 3,
+        "any_casts": 3
+      }
+    }
+  ]
+}

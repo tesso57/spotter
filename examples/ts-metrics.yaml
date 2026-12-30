@@ -1,0 +1,62 @@
+title: TypeScript コード観測
+trend_title: TypeScript コードの推移
+language: TypeScript
+footer: 数値の大小だけでコードの良否は決まりません。レビュー箇所を探すために使います。
+
+# 外部計測ツールを接続する場合の例（JSON のみで描画する場合は runner 省略可）
+# runner:
+#   command: ["node", "scripts/measure-ts.mjs", "{{target}}"]
+
+metrics:
+  - key: code_lines
+    id: B02
+    label: 実コード行数
+    unit: 行
+    group: 規模
+    definition: 空行とコメントを除いた関数本体の行数。
+    view:
+      section: 基本
+      rank: 2
+      reference: true
+
+  - key: cyclomatic
+    id: B06
+    label: 循環的複雑度
+    unit: 分岐
+    group: 制御
+    definition: 条件分岐・ループ・論理演算子の数に1を加えた値。
+    view:
+      section: 基本
+      rank: 1
+      compare:
+        order: 1
+        title: 分岐の複雑さと深さ
+        with: depth
+        hint: 同じ複雑度でも、分岐が横に並ぶか深くネストするかで読みどころが変わります。
+
+  - key: depth
+    id: B07
+    label: 最大制御深度
+    unit: 段
+    group: 制御
+    definition: 関数内で最も深い制御構造の入れ子段数。
+    view:
+      section: 基本
+      chart: bars
+      rank: 3
+
+  - key: any_casts
+    id: T01
+    label: any / 型アサーション
+    unit: 箇所
+    group: 型安全
+    definition: any 型注釈、as キャスト、非 null アサーション（!）の件数。
+    view:
+      section: TypeScript固有
+      chart: bars
+      rank: 4
+      compare:
+        order: 2
+        title: 規模と型安全の抜け道
+        with: code_lines
+        hint: 大きい関数に型アサーションが集中している箇所を探します。

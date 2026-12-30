@@ -1,0 +1,25 @@
+{
+  "metrics": [{"Key":"lines","ID":"B01","Unit":"行"},{"Key":"custom","ID":"E01","Unit":"点"}],
+  "hidden": [{"Key":"depth","ID":"B07","Unit":"段"}],
+  "additional": ["custom"],
+  "cases": [
+    {"name":"保存時と表示時で列の順序が違う","values":{"depth":3,"custom":4,"lines":9},"expected":[9,4],"metrics":[{"Key":"depth","ID":"B07","Unit":"段"},{"Key":"custom","ID":"E01","Unit":"点"},{"Key":"lines","ID":"B01","Unit":"行"}]},
+    {"name":"追加前の列がなく、既存の値が0","values":{"lines":0},"expected":[0,null],"metrics":[{"Key":"lines","ID":"B01","Unit":"行"}]},
+    {"name":"追加した指標だけを計測","values":{"custom":0},"omitted":["depth","lines"],"expected":[null,0],"metrics":[{"Key":"custom","ID":"E01","Unit":"点"}]},
+    {"name":"追加の前後で別の指標を明示的に除外","values":{"lines":1},"omitted":["outside","custom"],"expected":[1,null],"metrics":[{"Key":"lines","ID":"B01","Unit":"行"}]},
+    {"name":"別の構成で追加した列を含めて検証し共通の列だけを表示","values":{"outside":2,"lines":1},"projected":true,"expected":[1,null],"metrics":[{"Key":"outside","ID":"Z01","Unit":"回"},{"Key":"lines","ID":"B01","Unit":"行"}]},
+    {"name":"必須列がなく除外の指定もない","values":{"custom":1},"invalid":true,"metrics":[{"Key":"custom","ID":"E01","Unit":"点"}]},
+    {"name":"未対応の指標を全列比較","values":{"outside":2,"lines":1},"invalid":true,"metrics":[{"Key":"outside","ID":"Z01","Unit":"回"},{"Key":"lines","ID":"B01","Unit":"行"}]},
+    {"name":"未対応の非表示列の値が欠落","values":{"lines":1},"projected":true,"invalid":true,"metrics":[{"Key":"outside","ID":"Z01","Unit":"回"},{"Key":"lines","ID":"B01","Unit":"行"}]},
+    {"name":"非表示列の単位が違う","values":{"lines":1,"depth":3},"invalid":true,"metrics":[{"Key":"lines","ID":"B01","Unit":"行"},{"Key":"depth","ID":"B07","Unit":"秒"}]},
+    {"name":"指標IDが異なる","values":{"lines":1},"invalid":true,"metrics":[{"Key":"lines","ID":"B02","Unit":"行"}]},
+    {"name":"表示対象の列が重複","values":{"lines":1},"invalid":true,"metrics":[{"Key":"lines","ID":"B01","Unit":"行"},{"Key":"lines","ID":"B01","Unit":"行"}]},
+    {"name":"除外と計測が重複","values":{"lines":3},"omitted":["lines"],"invalid":true,"metrics":[{"Key":"lines","ID":"B01","Unit":"行"}]},
+    {"name":"除外リスト内で重複","values":{"lines":3},"omitted":["depth","depth"],"invalid":true,"metrics":[{"Key":"lines","ID":"B01","Unit":"行"}]},
+    {"name":"計測済みの列がnull","values":{"lines":3,"custom":null},"invalid":true,"metrics":[{"Key":"custom","ID":"E01","Unit":"点"},{"Key":"lines","ID":"B01","Unit":"行"}]},
+    {"name":"非表示列が負数","values":{"lines":3,"depth":-1},"invalid":true,"metrics":[{"Key":"lines","ID":"B01","Unit":"行"},{"Key":"depth","ID":"B07","Unit":"段"}]},
+    {"name":"追加前の列に値だけ残る","values":{"lines":3,"custom":4},"invalid":true,"metrics":[{"Key":"lines","ID":"B01","Unit":"行"}]},
+    {"name":"明示的に除外した列に値がある","values":{"lines":3,"depth":1},"omitted":["depth"],"invalid":true,"metrics":[{"Key":"lines","ID":"B01","Unit":"行"}]},
+    {"name":"別のツールで除外したはずの列に値がある","values":{"lines":3,"outside":2},"omitted":["outside"],"invalid":true,"metrics":[{"Key":"lines","ID":"B01","Unit":"行"}]}
+  ]
+}
