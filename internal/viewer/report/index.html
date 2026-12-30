@@ -20,38 +20,10 @@
     </header>
     <main>
       <nav class="row" style="margin-bottom: 12px">
-        {{if .Functions}}<a href="#overview">全体サマリー</a>{{end}}
+        {{if .Functions}}<a href="#overview">全体サマリー</a><a href="#settings">関数を探す</a><a href="#compare">指標を比較</a>{{end}}
         {{if .Review}}<a href="#review">関数と宣言の関係</a>{{end}}
-        {{if .Functions}}<a href="#settings">関数を探す</a><a href="#compare">指標を比較</a
-        ><a href="#audit">全体の傾向と重複箇所</a>{{end}}
+        {{if .Functions}}<a href="#audit">全体の傾向と重複箇所</a>{{end}}
       </nav>
-      {{if .Review}}
-      <section id="review">
-        <div class="row">
-          <h2>関数と宣言の関係を調べる</h2>
-          <span class="pill">レビュー候補 · 合否の判定なし</span>
-        </div>
-        <div id="review-modes" class="jump" role="group" aria-label="確認する観点"></div>
-        <div class="row review-controls">
-          <label>関係を絞り込む<input type="search" id="review-query" placeholder="関数・型・呼び出し先・パス" /></label>
-          <label id="review-kind-label">観点<select id="review-kind"></select></label>
-          <label id="review-mode-label">一致の種類<select id="review-mode">
-            <option value="all">すべての一致</option>
-            <option value="exact">元の字句で一致</option>
-            <option value="pattern">識別子の同一視で初めて一致</option>
-          </select></label>
-          <label class="toggle" id="review-mutual-label"><input type="checkbox" id="review-mutual" checked />互いに最長の組だけ</label>
-          <button id="review-reset">条件を戻す</button>
-        </div>
-        <p id="review-hint" class="muted"></p>
-        <div class="row review-total">
-          <b id="review-total" aria-live="polite"></b>
-          <div><button id="review-prev">前へ</button> <button id="review-next">次へ</button></div>
-        </div>
-        <div id="review-list"></div>
-        <p id="review-note" class="muted"></p>
-      </section>
-      {{end}}
       {{if not .Functions}}<p>関数の実装がないため、{{len .Metrics}}指標は集計していません。</p>{{end}}
       <div id="metrics" {{if not .Functions}}hidden{{end}}>
       <section id="overview">
@@ -232,8 +204,35 @@
           <div class="jump" id="rare"></div>
         </details>
       </section>
-      <a href="#settings">絞り込みに戻る</a>
+      <a href="#overview">全体サマリーに戻る</a>
       </div>
+      {{if .Review}}
+      <section id="review">
+        <div class="row">
+          <h2>関数と宣言の関係を調べる</h2>
+          <span class="pill">レビュー候補 · 合否の判定なし</span>
+        </div>
+        <div id="review-modes" class="jump" role="group" aria-label="確認する観点"></div>
+        <div class="row review-controls">
+          <label>関係を絞り込む<input type="search" id="review-query" placeholder="関数・型・呼び出し先・パス" /></label>
+          <label id="review-kind-label">観点<select id="review-kind"></select></label>
+          <label id="review-mode-label">一致の種類<select id="review-mode">
+            <option value="all">すべての一致</option>
+            <option value="exact">元の字句で一致</option>
+            <option value="pattern">識別子の同一視で初めて一致</option>
+          </select></label>
+          <label class="toggle" id="review-mutual-label"><input type="checkbox" id="review-mutual" checked />互いに最長の組だけ</label>
+          <button id="review-reset">条件を戻す</button>
+        </div>
+        <p id="review-hint" class="muted"></p>
+        <div class="row review-total">
+          <b id="review-total" aria-live="polite"></b>
+          <div><button id="review-prev">前へ</button> <button id="review-next">次へ</button></div>
+        </div>
+        <div id="review-list"></div>
+        <p id="review-note" class="muted"></p>
+      </section>
+      {{end}}
       <footer class="muted">
         生成ファイルの除外 {{.Generated}} 件 · テストファイルの除外 {{.TestsSkipped}} 件 · {{.FooterNote}}
       </footer>

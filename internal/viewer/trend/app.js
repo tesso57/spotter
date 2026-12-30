@@ -183,7 +183,7 @@ function renderMain() {
     ? "全時点に共通する " + fmt(fixed.find((p) => p.n > 0)?.n) + " 関数"
     : "";
   overlay = available && $("overlay").checked ? fixed : null;
-  $("stats").hidden = !!active.review;
+  $("stats").hidden = !metrics.some((m) => !m.review);
   $("zero").closest("label").hidden = active.Chart === "bars";
   document.querySelector(".changes").hidden = frames.length < 2;
   document.querySelector(".range").hidden = frames.length < 2;
@@ -342,7 +342,7 @@ function renderAllMetrics() {
 
   const changedCount = rows.filter((r) => r.delta !== null && r.delta !== 0).length;
   $("overview-summary").textContent = comparable
-    ? rows.length + " 指標を表示（うち変化あり " + changedCount + " 件）。指標名を押すと上のグラフが切り替わります。"
+    ? rows.length + " 指標を表示（うち変化あり " + changedCount + " 件）。指標名を押すと下の詳細グラフが切り替わります。"
     : rows.length + " 指標を表示。計測データを追加すると前回差分を表示します。";
 
   $("overview-head").replaceChildren(
@@ -362,6 +362,7 @@ function renderAllMetrics() {
       () => {
         state.metric = m.Key;
         refresh();
+        document.querySelector(".chart-panel").scrollIntoView({ behavior: "smooth", block: "start" });
         $("metric").focus({ preventScroll: true });
       },
       "metric-link",

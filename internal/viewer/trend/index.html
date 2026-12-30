@@ -47,12 +47,37 @@
       <label class="toggle" id="fixed-label"><input id="fixed" type="checkbox">全時点に共通する関数のみ</label>
       <button id="reset" class="text-button">初期表示に戻す</button>
     </section>
+    <section class="overview" aria-label="全指標サマリーと前回差分">
+      <div class="spread chart-heading">
+        <div>
+          <h2>全指標サマリー</h2>
+          <small id="overview-meta"></small>
+        </div>
+        <div class="segments" id="stats" role="group" aria-label="関数ごとの値の集計方法"></div>
+      </div>
+      <div class="overview-controls">
+        <label><span>分類</span><select id="overview-section"><option value="">すべて</option></select></label>
+        <label><span>絞り込み</span><input id="overview-search" type="search" placeholder="ID・指標名・定義"></label>
+        <label><span>並び順</span><select id="overview-sort">
+          <option value="order">定義順</option>
+          <option value="abs">変化の大きい順</option>
+          <option value="up">増えた順</option>
+          <option value="down">減った順</option>
+        </select></label>
+        <label class="toggle" id="overview-changed-wrap"><input id="overview-changed" type="checkbox">変化ありのみ</label>
+      </div>
+      <p id="overview-summary" class="note"></p>
+      <div class="table-scroll overview-scroll">
+        <table>
+          <thead id="overview-head"></thead>
+          <tbody id="overview-body"></tbody>
+        </table>
+      </div>
+    </section>
     <div class="layout">
       <section class="chart-panel">
         <div class="spread chart-heading">
           <div class="metric-picker"><select id="metric" aria-label="指標を選ぶ"></select></div>
-          <div class="segments" id="stats" role="group" aria-label="関数ごとの値の集計方法">
-          </div>
         </div>
         <div id="numbers" class="numbers" aria-live="polite"></div>
         <div class="legend" id="legend">
@@ -77,30 +102,6 @@
         <p class="note">値は B、増減は A との差です。項目を選ぶと、グラフと一覧が切り替わります。</p>
       </aside>
     </div>
-    <section class="overview" aria-label="全指標サマリーと前回差分">
-      <div class="spread">
-        <h2>全指標サマリー</h2>
-        <small id="overview-meta"></small>
-      </div>
-      <div class="overview-controls">
-        <label><span>分類</span><select id="overview-section"><option value="">すべて</option></select></label>
-        <label><span>絞り込み</span><input id="overview-search" type="search" placeholder="ID・指標名・定義"></label>
-        <label><span>並び順</span><select id="overview-sort">
-          <option value="order">定義順</option>
-          <option value="abs">変化の大きい順</option>
-          <option value="up">増えた順</option>
-          <option value="down">減った順</option>
-        </select></label>
-        <label class="toggle" id="overview-changed-wrap"><input id="overview-changed" type="checkbox">変化ありのみ</label>
-      </div>
-      <p id="overview-summary" class="note"></p>
-      <div class="table-scroll overview-scroll">
-        <table>
-          <thead id="overview-head"></thead>
-          <tbody id="overview-body"></tbody>
-        </table>
-      </div>
-    </section>
     <section class="changes">
       <div class="spread">
         <h2 id="change-title">関数ごとの変化</h2>

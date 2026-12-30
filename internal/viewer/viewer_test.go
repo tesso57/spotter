@@ -57,6 +57,31 @@ metrics:
 			t.Errorf("Snapshot HTML missing %q", want)
 		}
 	}
+	overviewIdx := strings.Index(gotHTML, `id="overview"`)
+	settingsIdx := strings.Index(gotHTML, `id="settings"`)
+	if overviewIdx < 0 || settingsIdx < 0 || overviewIdx >= settingsIdx {
+		t.Errorf("Snapshot HTML should contain #overview before #settings (overview=%d settings=%d)", overviewIdx, settingsIdx)
+	}
+
+	withReview := report
+	withReview.Review = &schema.ReviewResult{
+		Topics:     []schema.Topic{{Key: "loop_io", Title: "ループ内I/O", Hint: "hint"}},
+		MinTokens:  60,
+		NotChecked: []string{},
+		Packages:   []schema.PackageStats{},
+		Findings:   []schema.Finding{},
+		Matches:    []schema.Match{},
+	}
+	var revHTML bytes.Buffer
+	if err := Snapshot(&revHTML, withReview, cfg); err != nil {
+		t.Fatalf("Snapshot with review failed: %v", err)
+	}
+	revStr := revHTML.String()
+	revOverviewIdx := strings.Index(revStr, `<section id="overview">`)
+	revSectionIdx := strings.Index(revStr, `<section id="review">`)
+	if revOverviewIdx < 0 || revSectionIdx < 0 || revOverviewIdx >= revSectionIdx {
+		t.Errorf("Snapshot HTML with review should place #overview before #review (overview=%d review=%d)", revOverviewIdx, revSectionIdx)
+	}
 
 	var diffHTML bytes.Buffer
 	if err := SnapshotWithBaseline(&diffHTML, report, BaselineFrom(report), cfg); err != nil {
@@ -96,7 +121,13 @@ metrics:
 	if err := Trend(&trendHTML, series, cfg); err != nil {
 		t.Fatalf("Trend failed: %v", err)
 	}
-	if !strings.Contains(trendHTML.String(), "TypeScript コードの推移") {
+	trendStr := trendHTML.String()
+	if !strings.Contains(trendStr, "TypeScript コードの推移") {
 		t.Errorf("Trend HTML missing custom title")
+	}
+	tOverviewIdx := strings.Index(trendStr, `<section class="overview"`)
+	tLayoutIdx := strings.Index(trendStr, `<div class="layout">`)
+	if tOverviewIdx < 0 || tLayoutIdx < 0 || tOverviewIdx >= tLayoutIdx {
+		t.Errorf("Trend HTML should place .overview before .layout (overview=%d layout=%d)", tOverviewIdx, tLayoutIdx)
 	}
 }

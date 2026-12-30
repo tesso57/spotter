@@ -187,7 +187,7 @@ $("save-page").onclick = () => {
   };
   const payload = JSON.stringify({ ...source, Frames: frames, Settings }).replaceAll("<", "\\u003c");
   root.querySelector("#data").textContent = payload;
-  downloadFile("go-trend.html", "text/html", "<!doctype html>\n" + root.outerHTML);
+  downloadFile("spotter-trend.html", "text/html", "<!doctype html>\n" + root.outerHTML);
 };
 loadSeries(source.Frames, source.Title, source.Skipped);
 source.Frames = [];
